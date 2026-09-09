@@ -4,7 +4,7 @@ import { LiveTelemetryCommandCenter } from './components/LiveTelemetryCommandCen
 import { CodeExplorer } from './components/CodeExplorer';
 import { ConfigBuilder } from './components/ConfigBuilder';
 import { PipelineSimulator } from './components/PipelineSimulator';
-import { DeploymentGuide } from './components/DeploymentGuide';
+import { SetupGuide } from './components/SetupGuide';
 import { WebhookTester } from './components/WebhookTester';
 import { OciConnectionModal } from './components/OciConnectionModal';
 import { 
@@ -17,7 +17,8 @@ import {
   FolderArchive, 
   Flame,
   Radio,
-  Key
+  Key,
+  BookOpen
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { BOT_SOURCE_FILES } from './data/botSourceFiles';
@@ -140,6 +141,16 @@ export default function App() {
             {/* Quick Action Buttons */}
             <div className="flex items-center gap-2">
               <button
+                onClick={() => setActiveView('deployment')}
+                id="header-setup-guide-btn"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer border border-slate-200"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Setup &amp; OCI Guide</span>
+                <span className="sm:hidden">Guide</span>
+              </button>
+
+              <button
                 onClick={() => setIsOciModalOpen(true)}
                 id="header-oci-connect-btn"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer border border-slate-200"
@@ -176,6 +187,20 @@ export default function App() {
               <Radio className="w-3.5 h-3.5 text-emerald-400" />
               <span>Live Telemetry &amp; Controls</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            </button>
+
+            <button
+              onClick={() => setActiveView('deployment')}
+              id="nav-tab-deployment"
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0 ${
+                activeView === 'deployment'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Setup &amp; Deployment Guide</span>
+              <span className="px-1.5 py-0.2 bg-emerald-500/20 text-emerald-400 text-[10px] rounded font-semibold">OCI</span>
             </button>
 
             <button
@@ -218,19 +243,6 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setActiveView('deployment')}
-              id="nav-tab-deployment"
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0 ${
-                activeView === 'deployment'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
-              }`}
-            >
-              <Server className="w-3.5 h-3.5" />
-              <span>VPS &amp; Cookie Setup Guide</span>
-            </button>
-
-            <button
               onClick={() => setActiveView('webhook')}
               id="nav-tab-webhook"
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0 ${
@@ -249,10 +261,12 @@ export default function App() {
       {/* Main Content Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {activeView === 'telemetry' && <LiveTelemetryCommandCenter />}
+        {activeView === 'deployment' && (
+          <SetupGuide onOpenConnectModal={() => setIsOciModalOpen(true)} />
+        )}
         {activeView === 'code' && <CodeExplorer />}
         {activeView === 'config' && <ConfigBuilder config={config} onChange={setConfig} />}
         {activeView === 'simulator' && <PipelineSimulator config={config} />}
-        {activeView === 'deployment' && <DeploymentGuide />}
         {activeView === 'webhook' && <WebhookTester config={config} />}
       </main>
 
