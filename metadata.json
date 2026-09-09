@@ -1,0 +1,6 @@
+{
+  "name": "PokeBot Monitor & Auto-Purchaser",
+  "description": "Production-ready 24/7 Pokémon card inventory monitor and automated purchasing bot with headless Playwright execution, Discord/Telegram alerts, and VPS deployment configs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

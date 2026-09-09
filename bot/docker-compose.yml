@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  pokebot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pokebot-sniper
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      # Persistent browser profile containing authenticated cookies & local storage
+      - ./browser_data:/app/browser_data
+      # Deduplication SQLite database and checkout proof screenshots
+      - ./data:/app/data
+      # Rotated application logs
+      - ./logs:/app/logs
+    # Resource constraints to maintain VPS stability
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1500M
+        reservations:
+          memory: 512M
+    # Optional shared memory increase for Chrome rendering stability in headless Docker
+    shm_size: '1gb'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
