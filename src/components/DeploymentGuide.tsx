@@ -162,9 +162,74 @@ sudo systemctl status pokebot`}</pre>
               <div className="flex items-start gap-2">
                 <Shield className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Residential Proxy (Optional):</strong> If running on datacenters like Hetzner or AWS where eBay might block IPs, configure <code className="font-mono text-slate-800">PROXY_SERVER</code> in your <code className="font-mono text-slate-800">.env</code>.
+                  <strong>Residential Proxy (Optional):</strong> If running on datacenters where eBay might challenge IPs, configure <code className="font-mono text-slate-800">PROXY_SERVER</code> in your <code className="font-mono text-slate-800">.env</code>.
                 </span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Step 5: Oracle Cloud (OCI) VCN Security List Setup */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
+              <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                5
+              </span>
+              <h3 className="text-sm font-semibold text-slate-900">OCI Cloud Firewall (VCN Security List)</h3>
+            </div>
+            <p className="text-xs text-slate-600 mb-3 leading-relaxed">
+              Oracle Cloud instances sit behind an external Virtual Cloud Network (VCN) firewall. You must add an Ingress Rule for Port 8000 in the OCI Console:
+            </p>
+            <div className="space-y-1.5 text-xs text-slate-700 mb-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div>1. Open <strong>OCI Console</strong> &rarr; <strong>Networking</strong> &rarr; <strong>Virtual Cloud Networks</strong>.</div>
+              <div>2. Click your VCN &rarr; <strong>Security Lists</strong> &rarr; <strong>Default Security List</strong>.</div>
+              <div>3. Click <strong>Add Ingress Rules</strong>:</div>
+              <div className="font-mono text-[11px] bg-white p-2 rounded border border-slate-200 text-slate-800 space-y-0.5">
+                <div>Source Type: CIDR</div>
+                <div>Source CIDR: 0.0.0.0/0</div>
+                <div>IP Protocol: TCP</div>
+                <div>Destination Port Range: 8000 (and 3000 if hosting UI)</div>
+                <div>Description: PokeBot REST API &amp; WebSocket Feed</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Step 6: OCI Linux iptables / ufw Firewall Commands */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
+              <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                6
+              </span>
+              <h3 className="text-sm font-semibold text-slate-900">OCI Linux OS Firewall (iptables / netfilter)</h3>
+            </div>
+            <p className="text-xs text-slate-600 mb-3 leading-relaxed">
+              OCI Ubuntu and Oracle Linux images have strict default OS firewall rules that block incoming traffic even when the VCN is open. Run these commands on your instance:
+            </p>
+
+            <div className="p-3 bg-slate-900 rounded-lg font-mono text-xs text-slate-200 relative mb-3">
+              <button
+                onClick={() => copySnippet(`sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8000 -j ACCEPT\nsudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 3000 -j ACCEPT\nsudo apt-get update && sudo apt-get install -y iptables-persistent\nsudo netfilter-persistent save\nsudo netfilter-persistent reload`, 5)}
+                className="absolute top-2.5 right-2.5 p-1 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                title="Copy commands"
+              >
+                {copiedIndex === 5 ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+              <pre className="whitespace-pre-wrap">{`# Open Port 8000 (FastAPI API/WebSocket) & 3000 (UI)
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8000 -j ACCEPT
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 3000 -j ACCEPT
+
+# Persist rules across VM reboots
+sudo apt-get update && sudo apt-get install -y iptables-persistent
+sudo netfilter-persistent save
+sudo netfilter-persistent reload`}</pre>
+            </div>
+
+            <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-900 flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Once configured, your remote dashboard will immediately connect using your OCI Public IP!</span>
             </div>
           </div>
         </div>

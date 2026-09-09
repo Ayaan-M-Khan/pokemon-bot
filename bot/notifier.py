@@ -207,3 +207,125 @@ class Notifier:
         except Exception as exc:
             logger.error(f"Error sending Telegram notification: {exc}")
             return False
+
+    async def run_command_listener(self, bot_state_ref: Dict[str, Any], db_ref: Any, ws_ref: Any):
+        """
+        Two-way Telegram command polling listener for mobile remote control.
+        Supports commands:
+          /status  - Check bot health, spend, and queue metrics
+          /pause   - Pause search poller
+          /resume  - Resume search poller
+          /kill    - EMERGENCY KILLSWITCH: Halt all auto-buy actions immediately
+          /reset   - Reset killswitch
+          /targets - List active target cards
+        """
+        if not settings.TELEGRAM_BOT_TOKEN or not settings.TELEGRAM_CHAT_ID:
+            logger.info("Telegram remote control disabled (no token or chat ID).")
+            return
+
+        logger.info("Starting Telegram two-way mobile command listener...")
+        session = await self._get_session()
+        last_update_id = 0
+        base_url = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
+
+        while True:
+            try:
+                poll_url = f"{base_url}/getUpdates?offset={last_update_id + 1}&timeout=20"
+                async with session.get(poll_url, timeout=25) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        updates = data.get("result", [])
+                        for update in updates:
+                            last_update_id = max(last_update_id, update.get("update_id", 0))
+                            message = update.get("message", {})
+                            chat_id = str(message.get("chat", {}).get("id"))
+                            text = (message.get("text") or "").strip()
+
+                            # Only respond to authorized chat ID
+                            if chat_id != str(settings.TELEGRAM_CHAT_ID):
+                                continue
+
+                            reply_text = ""
+
+                            if text == "/status":
+                                spent, count, _ = await db_ref.get_today_spent_and_count()
+                                status_str = bot_state_ref.get("status", "ONLINE")
+                                reply_text = (
+                                    f"🤖 <b>PokeBot System Status</b>\n"
+                                    f"• Status: <code>{status_str}</code>\n"
+                                    f"• Spent Today: <b>${spent:.2f}</b>\n"
+                                    f"• Purchases Today: <b>{count}</b>\n"
+                                    f"• Killswitch: <b>{'ENGAGED' if bot_state_ref.get('killswitch_engaged') else 'SAFE'}</b>\n"
+                                    f"• Paused: <b>{'YES' if bot_state_ref.get('is_paused') else 'NO'}</b>"
+                                )
+
+                            elif text == "/pause":
+                                bot_state_ref["is_paused"] = True
+                                bot_state_ref["status"] = "PAUSED"
+                                await db_ref.set_setting("is_paused", "true")
+                                if ws_ref:
+                                    await ws_ref.emit_event(
+                                        "STATUS_CHANGE", "POLLER", "warning", "Bot paused via Telegram remote command."
+                                    )
+                                reply_text = "⏸️ <b>Monitoring paused.</b> Send /resume to restart polling."
+
+                            elif text == "/resume":
+                                if bot_state_ref.get("killswitch_engaged"):
+                                    reply_text = "⚠️ <b>Killswitch is engaged!</b> Send /reset first."
+                                else:
+                                    bot_state_ref["is_paused"] = False
+                                    bot_state_ref["status"] = "ONLINE"
+                                    await db_ref.set_setting("is_paused", "false")
+                                    if ws_ref:
+                                        await ws_ref.emit_event(
+                                            "STATUS_CHANGE", "POLLER", "success", "Bot resumed via Telegram remote command."
+                                        )
+                                    reply_text = "▶️ <b>Monitoring resumed!</b> Poller active."
+
+                            elif text == "/kill":
+                                bot_state_ref["killswitch_engaged"] = True
+                                bot_state_ref["is_paused"] = True
+                                bot_state_ref["status"] = "KILLSWITCH_ENGAGED"
+                                await db_ref.set_setting("enable_auto_buy", "false")
+                                await db_ref.set_setting("is_killed", "true")
+                                await db_ref.set_setting("is_paused", "true")
+                                if ws_ref:
+                                    await ws_ref.emit_event(
+                                        "KILLSWITCH_ENGAGED", "TIER_2_BUY", "error", "EMERGENCY KILLSWITCH triggered via Telegram!"
+                                    )
+                                reply_text = "🚨 <b>EMERGENCY KILLSWITCH ENGAGED!</b> Auto-buy disabled and polling frozen."
+
+                            elif text == "/reset":
+                                bot_state_ref["killswitch_engaged"] = False
+                                bot_state_ref["is_paused"] = False
+                                bot_state_ref["status"] = "ONLINE"
+                                await db_ref.set_setting("is_killed", "false")
+                                await db_ref.set_setting("is_paused", "false")
+                                if ws_ref:
+                                    await ws_ref.emit_event(
+                                        "STATUS_CHANGE", "POLLER", "info", "Killswitch reset via Telegram."
+                                    )
+                                reply_text = "✅ <b>Killswitch reset.</b> System restored to normal operation."
+
+                            elif text == "/targets":
+                                targets = await db_ref.get_all_targets()
+                                lines = ["🎯 <b>Active Target Watchlist:</b>"]
+                                for t in targets:
+                                    status_icon = "🟢" if t.enabled else "⚪"
+                                    lines.append(f"{status_icon} <b>{t.name}</b> (Max: ${t.max_price:.2f})")
+                                reply_text = "\n".join(lines)
+
+                            if reply_text:
+                                send_url = f"{base_url}/sendMessage"
+                                await session.post(send_url, json={
+                                    "chat_id": chat_id,
+                                    "text": reply_text,
+                                    "parse_mode": "HTML"
+                                })
+
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.debug(f"Telegram polling loop glitch: {exc}")
+                await asyncio.sleep(4.0)
+

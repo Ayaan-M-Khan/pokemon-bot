@@ -21,5 +21,7 @@ COPY . .
 # Create required runtime directories for data persistence and logs
 RUN mkdir -p /app/data /app/data/screenshots /app/logs /app/browser_data
 
+EXPOSE 8000
+
 # Run with non-root privileges or container default
 CMD ["python", "main.py"]

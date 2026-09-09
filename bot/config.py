@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     MAX_DAILY_PURCHASES: int = Field(default=2, description="Safety circuit breaker: maximum orders per 24 hours")
     TOTAL_BUDGET_CAP_USD: float = Field(default=300.0, description="Cumulative daily spending cap")
 
+    # Security & Remote Administration
+    BOT_API_KEY: str = Field(
+        default="pokebot_secret_key_change_me",
+        description="Secret API Key required via X-API-Key header for remote administration"
+    )
+
     # Webhooks & Alerts
     DISCORD_WEBHOOK_URL: Optional[str] = Field(default=None, description="Discord channel webhook URL")
     TELEGRAM_BOT_TOKEN: Optional[str] = Field(default=None, description="Telegram Bot API token")

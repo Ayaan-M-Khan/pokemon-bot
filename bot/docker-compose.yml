@@ -1,16 +1,20 @@
 version: '3.8'
 
 services:
-  pokebot:
+  # Python 3.11 Backend: Playwright Sniper, FastAPI REST API & WebSocket Telemetry
+  pokebot-api:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: pokebot-sniper
+    container_name: pokebot-sniper-api
     restart: unless-stopped
+    ports:
+      - "8000:8000"
     env_file:
       - .env
     environment:
       - PYTHONUNBUFFERED=1
+      - API_PORT=8000
     volumes:
       # Persistent browser profile containing authenticated cookies & local storage
       - ./browser_data:/app/browser_data
@@ -26,10 +30,34 @@ services:
           memory: 1500M
         reservations:
           memory: 512M
-    # Optional shared memory increase for Chrome rendering stability in headless Docker
     shm_size: '1gb'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     logging:
       driver: "json-file"
       options:
         max-size: "20m"
         max-file: "5"
+
+  # React 19 / TypeScript Dashboard Frontend
+  pokebot-dashboard:
+    build:
+      context: ../
+      dockerfile: Dockerfile.frontend
+    container_name: pokebot-dashboard-ui
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_WS_FEED_URL=ws://localhost:8000/ws/live-feed
+    depends_on:
+      - pokebot-api
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M

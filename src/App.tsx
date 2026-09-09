@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { BotConfig } from './types';
+import { LiveTelemetryCommandCenter } from './components/LiveTelemetryCommandCenter';
 import { CodeExplorer } from './components/CodeExplorer';
 import { ConfigBuilder } from './components/ConfigBuilder';
 import { PipelineSimulator } from './components/PipelineSimulator';
 import { DeploymentGuide } from './components/DeploymentGuide';
 import { WebhookTester } from './components/WebhookTester';
+import { OciConnectionModal } from './components/OciConnectionModal';
 import { 
   Terminal, 
   Sliders, 
@@ -13,8 +15,9 @@ import {
   BellRing, 
   ShieldCheck, 
   FolderArchive, 
-  Layers,
-  Flame
+  Flame,
+  Radio,
+  Key
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { BOT_SOURCE_FILES } from './data/botSourceFiles';
@@ -38,6 +41,7 @@ const DEFAULT_CONFIG: BotConfig = {
   proxyServer: '',
   sqliteDbPath: './data/seen_listings.db',
   logLevel: 'INFO',
+  cooldownSeconds: 120,
   targets: [
     {
       id: 'target-1',
@@ -48,6 +52,7 @@ const DEFAULT_CONFIG: BotConfig = {
       maxPrice: 175.0,
       minSellerFeedbackPercent: 98.0,
       minSellerFeedbackCount: 30,
+      minMarketDiscountPercent: 15.0,
       enabled: true,
     },
     {
@@ -59,6 +64,7 @@ const DEFAULT_CONFIG: BotConfig = {
       maxPrice: 450.0,
       minSellerFeedbackPercent: 99.0,
       minSellerFeedbackCount: 50,
+      minMarketDiscountPercent: 12.0,
       enabled: true,
     },
     {
@@ -70,15 +76,17 @@ const DEFAULT_CONFIG: BotConfig = {
       maxPrice: 220.0,
       minSellerFeedbackPercent: 98.5,
       minSellerFeedbackCount: 25,
+      minMarketDiscountPercent: 15.0,
       enabled: true,
     }
   ],
 };
 
 export default function App() {
-  const [activeView, setActiveView] = useState<'code' | 'config' | 'simulator' | 'deployment' | 'webhook'>('code');
+  const [activeView, setActiveView] = useState<'telemetry' | 'code' | 'config' | 'simulator' | 'deployment' | 'webhook'>('telemetry');
   const [config, setConfig] = useState<BotConfig>(DEFAULT_CONFIG);
   const [downloadingZip, setDownloadingZip] = useState(false);
+  const [isOciModalOpen, setIsOciModalOpen] = useState(false);
 
   const handleDownloadFullZip = async () => {
     try {
@@ -117,20 +125,30 @@ export default function App() {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-sm font-bold text-slate-900 tracking-tight">
-                    PokeBot Inventory Monitor &amp; Auto-Purchaser
+                    PokeBot 24/7 Sniper &amp; Telemetry Engine
                   </h1>
                   <span className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 rounded-full">
-                    v2.4 Production
+                    Phase 2 Integration
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 hidden sm:block">
-                  Python 3.11+ • Playwright Async • Persistent Sessions • Headless VPS &amp; Docker
+                  FastAPI REST Bridge • Live WebSocket Stream • SQLite Target Watchlist • Playwright Stealth
                 </p>
               </div>
             </div>
 
             {/* Quick Action Buttons */}
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsOciModalOpen(true)}
+                id="header-oci-connect-btn"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer border border-slate-200"
+              >
+                <Key className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Connect OCI Host</span>
+                <span className="sm:hidden">OCI</span>
+              </button>
+
               <button
                 onClick={handleDownloadFullZip}
                 id="header-download-zip-btn"
@@ -146,6 +164,20 @@ export default function App() {
 
           {/* Navigation Bar */}
           <nav className="flex space-x-1 sm:space-x-2 border-t border-slate-100 py-1.5 overflow-x-auto scrollbar-none">
+            <button
+              onClick={() => setActiveView('telemetry')}
+              id="nav-tab-telemetry"
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0 ${
+                activeView === 'telemetry'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Live Telemetry &amp; Controls</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            </button>
+
             <button
               onClick={() => setActiveView('code')}
               id="nav-tab-code"
@@ -216,6 +248,7 @@ export default function App() {
 
       {/* Main Content Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeView === 'telemetry' && <LiveTelemetryCommandCenter />}
         {activeView === 'code' && <CodeExplorer />}
         {activeView === 'config' && <ConfigBuilder config={config} onChange={setConfig} />}
         {activeView === 'simulator' && <PipelineSimulator config={config} />}
@@ -223,19 +256,26 @@ export default function App() {
         {activeView === 'webhook' && <WebhookTester config={config} />}
       </main>
 
+      {/* Global OCI Remote Connection Modal */}
+      <OciConnectionModal
+        isOpen={isOciModalOpen}
+        onClose={() => setIsOciModalOpen(false)}
+        onConnected={() => {}}
+      />
+
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-4 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>PokeBot Systems Automation Engine • Full Production Suite</span>
+            <span>PokeBot Systems Automation Engine • Phase 2 Full Integration Suite</span>
           </div>
           <div className="flex items-center gap-4 text-[11px]">
-            <span>Playwright Persistent Contexts</span>
+            <span>FastAPI &amp; WebSockets</span>
             <span>•</span>
-            <span>SQLite TTL Deduplication</span>
+            <span>SQLite Dynamic Target Watchlist</span>
             <span>•</span>
-            <span>Anti-Bot Evasion Jitter</span>
+            <span>Budget &amp; Cooldown Guardrails</span>
           </div>
         </div>
       </footer>
