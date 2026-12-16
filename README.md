@@ -1,5 +1,7 @@
 # Pokémon Bot Monitor
 
+The project version is in [package.json](package.json).
+
 A React dashboard and a Python service prototype for Pokémon card stock, pricing, and task telemetry. The dashboard includes a watchlist, configuration panels, and a pipeline simulator.
 
 ## Preview the dashboard locally
